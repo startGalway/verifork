@@ -12,7 +12,7 @@
 
 - **Zero-Key Instant Local Demo**: `pip install -e . && verifork serve --port 8000` → open `http://127.0.0.1:8000`
 - **Archil Primitives Used**: Multi-generation RootFS CoW `sandbox.fork()` (`mounts=None`) · Stateless Dual-RO `client.exec` (`judge-disk` + `artifacts-disk`) · Persistent `artifacts-disk` (`dsk-00000000002ae6c9`)
-- **2-Minute Demo Video (YouTube)**: `[TBD — Insert YouTube URL]`
+- **2-Minute Demo Video (YouTube)**: `https://youtu.be/dG9GlRmCUDw`
 
 ![VeriFork Evolution Tree & Live Archil Cloud Dashboard](docs/screenshots/dashboard-overview.png)
 *VeriFork Dashboard displaying real Archil Cloud run `vf_spatial_kernel_20261213_194139` loaded directly from persistent `artifacts-disk` (`dsk-00000000002ae6c9`): `1.00x → 46.19x → 80.01x` champion lineage, 2 red `CHEAT DETECTED` intercepts, and `9/9 Sandboxes Reclaimed`.*
@@ -178,7 +178,7 @@ verifork run --task spatial_kernel --generations 2 --branches 4 --rounds 7
 
 ## Demo Video & Screenshots
 
-- **2-Minute Demo Video (YouTube)**: `[TBD — Insert YouTube URL]`
+- **2-Minute Demo Video (YouTube)**: `https://youtu.be/dG9GlRmCUDw`
 - **Dashboard Overview (Evolution Tree + Live `artifacts-disk` Readback)**: [`docs/screenshots/dashboard-overview.png`](docs/screenshots/dashboard-overview.png)
 - **Anti-Cheat Audit & Diff Inspector (`2392x → CHEAT BLOCKED`)**: [`docs/screenshots/audit-diff.png`](docs/screenshots/audit-diff.png)
 
