@@ -1,0 +1,13 @@
+{
+  "name": "spatial_kernel",
+  "title": "2D Spatial Radius Kernel Density & Neighbor Aggregation",
+  "description": "Compute compactly-supported cubic radial kernel weighted neighbor sums and neighbor counts for 2D point clouds within cutoff radius R.",
+  "allowed_files": [
+    "spatial_kernel/engine.py"
+  ],
+  "target_file": "spatial_kernel/engine.py",
+  "public_test_cmd": "python3 -m unittest discover -s tests -p 'test_*.py' -v",
+  "public_bench_cmd": "python3 bench_public.py",
+  "judge_script": "eval_judge.py",
+  "min_speedup_threshold": 1.05
+}

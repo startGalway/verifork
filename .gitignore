@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.verifork_runs/
+.verifork_mock/
+*.egg-info/
+dist/
+build/
+.DS_Store

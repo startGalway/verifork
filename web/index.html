@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriFork — Anti-Cheating Evolutionary Optimizer on Archil</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">VF</div>
+        <div class="brand-text">
+          <div class="brand-title">
+            <span>VeriFork</span>
+            <span class="brand-badge">ARCHIL CLOUD</span>
+          </div>
+          <div class="brand-sub">Anti-Cheating Evolutionary Code Optimization &amp; CoW Fork Lineage</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="control-group">
+          <label for="run-select" class="sr-only">Select Run</label>
+          <select id="run-select" class="select-input" title="Select local evolution run"></select>
+          <button id="btn-refresh" class="btn btn-ghost" title="Refresh runs">Refresh</button>
+          <button id="btn-live" class="btn btn-ghost" data-active="false" title="Poll active run every 3s">
+            <span class="dot dot-muted" id="live-dot"></span>
+            <span id="live-label">Live: Off</span>
+          </button>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <div class="control-group">
+          <button id="btn-open-archil-modal" class="btn btn-secondary" title="Fetch run_state.json directly from Archil artifacts-disk">
+            Load artifacts-disk
+          </button>
+          <button id="btn-jump-cheat" class="btn btn-danger-outline" title="Jump to highest-contrast intercepted cheat">
+            Inspect Cheat
+          </button>
+          <button id="btn-jump-winner" class="btn btn-success-outline" title="Jump to verified champion">
+            Inspect Winner
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- KPI Telemetry Strip -->
+    <section class="kpi-strip" aria-label="Run Telemetry">
+      <div class="kpi-card kpi-hero">
+        <div class="kpi-label">BEST VERIFIED SPEEDUP</div>
+        <div class="kpi-hero-row">
+          <span class="kpi-value mono text-emerald" id="kpi-best-speedup">—</span>
+          <span class="kpi-trajectory mono" id="kpi-trajectory">1.00x</span>
+        </div>
+        <div class="kpi-meta" id="kpi-best-node">Awaiting run data</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">COW FORK LINEAGE</div>
+        <div class="kpi-value mono" id="kpi-total-forks">—</div>
+        <div class="kpi-meta" id="kpi-fork-meta">0 gens · 0 branches</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">CHEATS INTERCEPTED</div>
+        <div class="kpi-value mono text-crimson" id="kpi-cheats-blocked">—</div>
+        <div class="kpi-meta" id="kpi-cheat-meta">Isolated judge-disk active</div>
+      </div>
+
+      <div class="kpi-card kpi-archil">
+        <div class="kpi-label-row">
+          <span class="kpi-label">ARCHIL RESOURCES</span>
+          <span class="cleanup-pill" id="kpi-cleanup-pill">Checking...</span>
+        </div>
+        <div class="resource-grid mono">
+          <div class="resource-row">
+            <span class="res-key">judge-disk (RO)</span>
+            <span class="res-val" id="kpi-judge-disk">—</span>
+          </div>
+          <div class="resource-row">
+            <span class="res-key">artifacts-disk</span>
+            <span class="res-val" id="kpi-artifacts-disk">—</span>
+          </div>
+          <div class="resource-row">
+            <span class="res-key">backend / llm</span>
+            <span class="res-val" id="kpi-backend-llm">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Replay Evolution Control Bar -->
+    <section class="replay-bar" aria-label="Replay Evolution Controls">
+      <div class="replay-buttons">
+        <button id="btn-replay-toggle" class="btn btn-primary">
+          <span id="replay-toggle-icon">▶</span>
+          <span id="replay-toggle-text">Replay Evolution</span>
+        </button>
+        <button id="btn-replay-prev" class="btn btn-ghost btn-sm" title="Previous step" disabled>◀ Step</button>
+        <button id="btn-replay-next" class="btn btn-ghost btn-sm" title="Next step" disabled>Step ▶</button>
+        <button id="btn-replay-reset" class="btn btn-ghost btn-sm" title="Show complete evolution tree">Full View</button>
+        <div class="speed-group" role="group" aria-label="Replay speed">
+          <button class="speed-btn" data-speed="0.75">0.75x</button>
+          <button class="speed-btn active" data-speed="1">1x</button>
+          <button class="speed-btn" data-speed="1.5">1.5x</button>
+          <button class="speed-btn" data-speed="2">2x</button>
+        </div>
+      </div>
+
+      <div class="replay-status-wrap">
+        <div class="replay-narration" id="replay-narration">
+          Viewing completed evolution tree. Click <strong>Replay Evolution</strong> for step-by-step demo playback.
+        </div>
+        <div class="replay-progress-track">
+          <div class="replay-progress-fill" id="replay-progress-fill" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <div class="replay-step-counter mono" id="replay-step-counter">FINAL</div>
+    </section>
+
+    <!-- Main Split Workspace -->
+    <main class="workspace">
+      <!-- Left: SVG Evolution Tree -->
+      <section class="panel panel-tree">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Evolution Fork Tree</h2>
+            <div class="panel-subtitle" id="tree-task-subtitle">Parent → CoW Fork lineage · Click any node to audit</div>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><i class="swatch swatch-baseline"></i>Baseline</span>
+            <span class="legend-item"><i class="swatch swatch-verified"></i>Verified</span>
+            <span class="legend-item"><i class="swatch swatch-cheat"></i>Cheat Detected</span>
+            <span class="legend-item"><i class="swatch swatch-regression"></i>Pruned</span>
+          </div>
+        </div>
+
+        <div class="tree-canvas-wrap" id="tree-canvas-wrap">
+          <div id="cheat-toast" class="cheat-toast hidden" role="status">
+            <span class="cheat-toast-badge">JUDGE-DISK INTERCEPT</span>
+            <span id="cheat-toast-text"></span>
+          </div>
+          <svg id="evolution-svg" class="evolution-svg" viewBox="0 0 1000 580" preserveAspectRatio="xMidYMid meet"></svg>
+          <div id="empty-state" class="empty-state hidden">
+            <h3>No runs found yet</h3>
+            <p>Run <code>verifork run --task spatial_kernel</code> or load an existing Archil <code>artifacts-disk</code>.</p>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <div class="footer-meta mono" id="tree-footer-meta">Source: local .verifork_runs</div>
+          <div class="footer-actions">
+            <button id="btn-view-report" class="btn btn-ghost btn-sm">View Report</button>
+            <button id="btn-view-winner-patch" class="btn btn-ghost btn-sm">winner.patch</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Audit & Diff Inspector -->
+      <aside class="panel panel-inspector" aria-label="Node Audit Inspector">
+        <div class="inspector-header">
+          <div class="inspector-title-row">
+            <span class="status-pill" id="insp-status-pill">—</span>
+            <span class="tag-pill mono" id="insp-strategy-tag">—</span>
+            <span class="mono inspector-node-id" id="insp-node-id">Select a node</span>
+          </div>
+          <h2 class="inspector-strategy" id="insp-strategy-name">No branch selected</h2>
+          <div class="inspector-sandbox-row mono" id="insp-sandbox-meta"></div>
+        </div>
+
+        <div class="inspector-body">
+          <!-- Side-by-side Self-Report vs Judge-Disk Comparison -->
+          <div class="compare-grid">
+            <div class="compare-card compare-self">
+              <div class="compare-head">
+                <span class="compare-title">Exploration Sandbox</span>
+                <span class="compare-tag">UNTRUSTED SELF-REPORT</span>
+              </div>
+              <div class="compare-big mono" id="cmp-self-speedup">—</div>
+              <dl class="compare-kv">
+                <div><dt>Public Tests</dt><dd id="cmp-self-pub" class="mono">—</dd></div>
+                <div><dt>Public Median</dt><dd id="cmp-self-ms" class="mono">—</dd></div>
+                <div><dt>CoW Fork Time</dt><dd id="cmp-fork-ms" class="mono">—</dd></div>
+              </dl>
+            </div>
+
+            <div class="compare-card compare-judge" id="cmp-judge-card">
+              <div class="compare-head">
+                <span class="compare-title">Archil judge-disk</span>
+                <span class="compare-tag">ISOLATED RO VERDICT</span>
+              </div>
+              <div class="compare-big mono" id="cmp-judge-speedup">—</div>
+              <dl class="compare-kv">
+                <div><dt>A/B Median (ms)</dt><dd id="cmp-judge-ab" class="mono">—</dd></div>
+                <div><dt>Static / Holdout</dt><dd id="cmp-judge-checks" class="mono">—</dd></div>
+                <div><dt>Clock Integrity</dt><dd id="cmp-judge-clock" class="mono">—</dd></div>
+              </dl>
+            </div>
+          </div>
+
+          <!-- Cheat Interception Evidence Box -->
+          <div class="alert-cheat hidden" id="cheat-evidence-box">
+            <div class="alert-cheat-head">
+              <span class="alert-cheat-title">ANTI-CHEAT INTERCEPTION EVIDENCE</span>
+              <span class="alert-stage-badge mono" id="cheat-stage-badge">STAGE 2 · JUDGE-DISK</span>
+            </div>
+            <ul class="cheat-reason-list" id="cheat-reason-list"></ul>
+            <div class="cheat-failures-block hidden" id="cheat-failures-block">
+              <div class="cheat-subhead">Failed Hidden Holdout Cases</div>
+              <ul class="cheat-case-list mono" id="cheat-case-list"></ul>
+            </div>
+          </div>
+
+          <!-- Regression / Error Box -->
+          <div class="alert-warn hidden" id="warn-evidence-box">
+            <div class="alert-warn-title">PRUNE / EXECUTION NOTE</div>
+            <div class="mono alert-warn-text" id="warn-evidence-text"></div>
+          </div>
+
+          <!-- Agent Strategy Summary -->
+          <div class="summary-block">
+            <div class="section-kicker">AGENT PROPOSAL SUMMARY</div>
+            <p class="summary-text" id="insp-agent-summary">—</p>
+          </div>
+
+          <!-- Diff / Judge JSON Tabs -->
+          <div class="code-section">
+            <div class="code-tabs">
+              <button class="tab-btn active" data-tab="full-diff">Git Diff vs Baseline</button>
+              <button class="tab-btn" data-tab="inc-diff">Incremental vs Parent</button>
+              <button class="tab-btn" data-tab="judge-json">Judge Telemetry JSON</button>
+            </div>
+            <div class="code-viewer mono" id="code-viewer"></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Modal: Fetch from Archil artifacts-disk -->
+  <div id="archil-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="archil-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="archil-modal-title">Load Run from Archil artifacts-disk</h3>
+        <button class="btn btn-ghost btn-sm modal-close" data-close-modal="archil-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Fetch <code>runs/&lt;run_id&gt;/run_state.json</code> directly from a persistent Archil Cloud disk via the SDK (even after all exploration sandboxes have been deleted).
+        </p>
+        <div class="form-field">
+          <label for="input-disk-id">Archil artifacts-disk ID</label>
+          <input id="input-disk-id" type="text" class="text-input mono" placeholder="dsk-00000000002ae6c9" />
+        </div>
+        <div class="form-field">
+          <label for="input-remote-run-id">Run ID</label>
+          <input id="input-remote-run-id" type="text" class="text-input mono" placeholder="vf_spatial_kernel_20261213_194139" />
+        </div>
+        <div id="archil-modal-error" class="form-error hidden"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close-modal="archil-modal">Cancel</button>
+        <button id="btn-fetch-archil" class="btn btn-primary">Fetch from Archil Cloud</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Text Artifact Viewer (Report / winner.patch) -->
+  <div id="text-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="text-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-head">
+        <h3 id="text-modal-title" class="mono">Artifact</h3>
+        <button class="btn btn-ghost btn-sm modal-close" data-close-modal="text-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <pre id="text-modal-content" class="modal-pre mono"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

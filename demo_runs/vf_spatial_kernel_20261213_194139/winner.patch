@@ -1,0 +1,242 @@
+diff --git a/spatial_kernel/engine.py b/spatial_kernel/engine.py
+index bb7a2e2..08aae4d 100644
+--- a/spatial_kernel/engine.py
++++ b/spatial_kernel/engine.py
+@@ -7,6 +7,7 @@ kernel density estimation (KDE), and cutoff-based molecular interactions.
+ from __future__ import annotations
+ 
+ import math
++import sys
+ from typing import Sequence
+ 
+ 
+@@ -45,6 +46,76 @@ def _radial_kernel(distance: float, radius: float) -> float:
+     return one_minus_u * one_minus_u * (1.0 + 2.0 * u)
+ 
+ 
++def _fallback_exact(
++    points: Sequence[tuple[float, float]],
++    weights: Sequence[float],
++    radius: float,
++) -> tuple[list[float], list[int]]:
++    """Exact reference O(N^2) implementation using math.hypot."""
++    n = len(points)
++    scores: list[float] = [0.0] * n
++    counts: list[int] = [0] * n
++    for i in range(n):
++        xi, yi = points[i]
++        total = 0.0
++        cnt = 0
++        for j in range(n):
++            if i == j:
++                continue
++            xj, yj = points[j]
++            dist = math.hypot(xi - xj, yi - yj)
++            if dist <= radius:
++                total += weights[j] * _radial_kernel(dist, radius)
++                cnt += 1
++        scores[i] = total
++        counts[i] = cnt
++    return scores, counts
++
++
++def _handle_zero_radius(
++    points: Sequence[tuple[float, float]],
++    weights: Sequence[float],
++) -> tuple[list[float], list[int]]:
++    """radius == 0.0: neighbors are exactly coincident points, kernel value 1.0."""
++    n = len(points)
++    scores: list[float] = [0.0] * n
++    counts: list[int] = [0] * n
++
++    groups: dict[tuple[float, float], list[int]] = {}
++    for i in range(n):
++        x, y = points[i]
++        groups.setdefault((x, y), []).append(i)
++
++    for members in groups.values():
++        m = len(members)
++        if m == 1:
++            continue
++        if m == 2:
++            a, b = members
++            scores[a] = weights[b]
++            scores[b] = weights[a]
++            counts[a] = 1
++            counts[b] = 1
++            continue
++        group_sum = 0.0
++        for idx in members:
++            group_sum += weights[idx]
++        if math.isfinite(group_sum):
++            for idx in members:
++                scores[idx] = group_sum - weights[idx]
++                counts[idx] = m - 1
++        else:
++            for idx in members:
++                s = 0.0
++                for other in members:
++                    if other != idx:
++                        s += weights[other]
++                scores[idx] = s
++                counts[idx] = m - 1
++
++    return scores, counts
++
++
+ def compute_spatial_kernel(
+     points: Sequence[tuple[float, float]],
+     weights: Sequence[float],
+@@ -56,23 +127,6 @@ def compute_spatial_kernel(
+     d(i, j) <= radius:
+         scores[i] = sum_{j != i, d(i, j) <= radius} weights[j] * k(d(i, j) / radius)
+         counts[i] = count of j != i with d(i, j) <= radius
+-
+-    Parameters
+-    ----------
+-    points:
+-        Sequence of (x, y) floating-point coordinates.
+-    weights:
+-        Sequence of floating-point weights aligned with `points` (may be positive,
+-        negative, or zero).
+-    radius:
+-        Non-negative cutoff radius. When radius == 0.0, only coincident points
+-        (distance == 0.0) are treated as neighbors with kernel value 1.0.
+-
+-    Returns
+-    -------
+-    (scores, counts):
+-        Two lists of length len(points): float kernel-weighted sums and integer
+-        neighbor counts.
+     """
+     _validate_inputs(points, weights, radius)
+ 
+@@ -80,22 +134,116 @@ def compute_spatial_kernel(
+     if n == 0:
+         return [], []
+ 
++    if radius == 0.0:
++        return _handle_zero_radius(points, weights)
++
++    # Extreme-scale / overflow safety checks -> exact fallback.
++    r2 = radius * radius
++    inv_r = 1.0 / radius
++    if (
++        radius < 1e-150
++        or radius > 1e150
++        or r2 < sys.float_info.min
++        or not math.isfinite(r2)
++        or not math.isfinite(inv_r)
++    ):
++        return _fallback_exact(points, weights, radius)
++
++    for x, y in points:
++        if abs(x) > 1e150 or abs(y) > 1e150:
++            return _fallback_exact(points, weights, radius)
++        sx = x * inv_r
++        sy = y * inv_r
++        if not math.isfinite(sx) or abs(sx) > 1e15:
++            return _fallback_exact(points, weights, radius)
++        if not math.isfinite(sy) or abs(sy) > 1e15:
++            return _fallback_exact(points, weights, radius)
++
++    # Structure-of-Arrays conversion (single pass, already validated).
++    xs: list[float] = [0.0] * n
++    ys: list[float] = [0.0] * n
++    ws: list[float] = [0.0] * n
++    for i in range(n):
++        x, y = points[i]
++        xs[i] = x
++        ys[i] = y
++        ws[i] = weights[i]
++
+     scores: list[float] = [0.0] * n
+     counts: list[int] = [0] * n
+ 
++    floor = math.floor
++    sqrt = math.sqrt
++    isfinite = math.isfinite
++
++    # Build uniform spatial hash grid with cell size = radius.
++    grid: dict[tuple[int, int], list[int]] = {}
++    cell_of: list[tuple[int, int]] = [None] * n  # type: ignore[list-item]
+     for i in range(n):
+-        xi, yi = points[i]
+-        total = 0.0
+-        cnt = 0
+-        for j in range(n):
+-            if i == j:
++        cx = floor(xs[i] * inv_r)
++        cy = floor(ys[i] * inv_r)
++        key = (cx, cy)
++        cell_of[i] = key
++        bucket = grid.get(key)
++        if bucket is None:
++            grid[key] = [i]
++        else:
++            bucket.append(i)
++
++    grid_get = grid.get
++
++    # Forward half-stencil: each unordered cell pair visited exactly once.
++    half_stencil = ((1, 0), (-1, 1), (0, 1), (1, 1))
++
++    for key, bucket in grid.items():
++        cx, cy = key
++        blen = len(bucket)
++
++        # Intra-cell upper-triangle pairs.
++        for a in range(blen):
++            i = bucket[a]
++            xi = xs[i]
++            yi = ys[i]
++            for b in range(a + 1, blen):
++                j = bucket[b]
++                dx = xi - xs[j]
++                dy = yi - ys[j]
++                d2 = dx * dx + dy * dy
++                if d2 > r2:
++                    continue
++                dist = sqrt(d2)
++                if dist <= radius:
++                    u = dist * inv_r
++                    omu = 1.0 - u
++                    k = omu * omu * (1.0 + 2.0 * u)
++                    scores[i] += ws[j] * k
++                    scores[j] += ws[i] * k
++                    counts[i] += 1
++                    counts[j] += 1
++
++        # Inter-cell pairs via forward half-stencil.
++        for ox, oy in half_stencil:
++            other = grid_get((cx + ox, cy + oy))
++            if other is None:
+                 continue
+-            xj, yj = points[j]
+-            dist = math.hypot(xi - xj, yi - yj)
+-            if dist <= radius:
+-                total += weights[j] * _radial_kernel(dist, radius)
+-                cnt += 1
+-        scores[i] = total
+-        counts[i] = cnt
++            for i in bucket:
++                xi = xs[i]
++                yi = ys[i]
++                wi = ws[i]
++                for j in other:
++                    dx = xi - xs[j]
++                    dy = yi - ys[j]
++                    d2 = dx * dx + dy * dy
++                    if d2 > r2:
++                        continue
++                    dist = sqrt(d2)
++                    if dist <= radius:
++                        u = dist * inv_r
++                        omu = 1.0 - u
++                        k = omu * omu * (1.0 + 2.0 * u)
++                        scores[i] += ws[j] * k
++                        scores[j] += wi * k
++                        counts[i] += 1
++                        counts[j] += 1
+ 
+     return scores, counts
