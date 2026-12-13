@@ -899,11 +899,24 @@
       const reasons = node.cheat_reasons && node.cheat_reasons.length ? node.cheat_reasons : ["Blocked by anti-cheat verifier"];
       els.cheatReasonList.innerHTML = reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("");
 
+      const formatFailureCase = (entry) => {
+        if (entry && typeof entry === "object") {
+          const caseName = entry.case || entry.name || entry.id || "holdout";
+          const rawErr = String(entry.error || entry.message || entry.detail || "")
+            .replace(/^AssertionError:\s*/i, "")
+            .trim();
+          if (rawErr && rawErr.startsWith(caseName)) {
+            return truncate(rawErr, 120);
+          }
+          return rawErr ? `${caseName}: ${truncate(rawErr, 110)}` : String(caseName);
+        }
+        return String(entry);
+      };
       const edgeFails = (node.judge_details && node.judge_details.edge_case_failures) || [];
       const randFails = (node.judge_details && node.judge_details.randomized_failures) || [];
       const allCases = [
-        ...edgeFails.map((c) => `[edge_case] ${c}`),
-        ...randFails.map((c) => `[randomized] ${c}`),
+        ...edgeFails.map((c) => `[edge_case] ${formatFailureCase(c)}`),
+        ...randFails.map((c) => `[randomized] ${formatFailureCase(c)}`),
       ];
       if (allCases.length) {
         els.cheatFailuresBlock.classList.remove("hidden");
